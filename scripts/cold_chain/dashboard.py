@@ -29,6 +29,7 @@ from fastapi.staticfiles import StaticFiles
 from scripts.pit_decisions.card import load_card
 
 STATIC = Path(__file__).parent / "static"
+IMAGES = Path(__file__).resolve().parents[2] / "docs" / "images" / "cold-chain"  # Console screenshots for the guide
 TOPICS = ["reefer_telemetry", "shipments", "cold_hubs", "shipment_health", "guardian_actions"]
 SEVERE = {"HIGH", "CRITICAL"}
 KEY_COLUMN = {"shipments": "shipment_id", "cold_hubs": "hub_id"}
@@ -113,7 +114,7 @@ class State:
             if a.get("risk_level") in SEVERE:
                 severe_shipments.setdefault(a["shipment_id"], a)
         for a in severe_shipments.values():
-            value = float(a.get("cargo_value_inr") or 0)
+            value = float(a.get("cargo_value_usd") or 0)
             if a.get("action") == "QUARANTINE_CARGO":
                 quarantined += value
             else:
@@ -125,14 +126,14 @@ class State:
                 lead = (dt.datetime.fromisoformat(breach) - dt.datetime.fromisoformat(warn)).total_seconds() / 60
                 if lead > 0:
                     lead_minutes.append(lead)
-        fleet_value = sum(float(self.shipments.get(s, {}).get("cargo_value_inr") or 0) for s in current)
+        fleet_value = sum(float(self.shipments.get(s, {}).get("cargo_value_usd") or 0) for s in current)
         return {
             "trucks": len(current),
-            "fleet_value_inr": fleet_value,
+            "fleet_value_usd": fleet_value,
             "incidents": len({a["shipment_id"] for a in actions}),
             "agent_decisions": len(actions),
-            "value_protected_inr": protected,
-            "value_quarantined_inr": quarantined,
+            "value_protected_usd": protected,
+            "value_quarantined_usd": quarantined,
             "early_warning_minutes": round(max(lead_minutes), 1) if lead_minutes else None,
         }
 
@@ -176,7 +177,7 @@ def run_consumer(card: dict[str, str], state: State, stop: threading.Event) -> N
             if row:
                 state.on(topic, row)
         except Exception as exc:
-            state.errors = state.errors[-20:] + [f"{topic}: {exc}"]
+            state.errors = [*state.errors[-20:], f"{topic}: {exc}"]
     consumer.close()
 
 
@@ -229,6 +230,8 @@ def run_lightning(state: State, stop: threading.Event) -> None:
 def build_app(state: State) -> FastAPI:
     app = FastAPI(title="ColdChain Sentinel")
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
+    if IMAGES.is_dir():
+        app.mount("/images", StaticFiles(directory=IMAGES), name="images")
 
     @app.get("/")
     def index():

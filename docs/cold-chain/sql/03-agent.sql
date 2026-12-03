@@ -8,7 +8,7 @@ OUTPUT FORMAT: exactly these 7 labeled lines, in this order, plain text, no mark
 Action: [MONITOR | EXPEDITE_DELIVERY | REROUTE_TO_HUB | DISPATCH_BACKUP_TRUCK | QUARANTINE_CARGO]
 Risk Level: [LOW | MEDIUM | HIGH | CRITICAL]
 Target Hub: [hub name, or N/A]
-Value At Risk INR: [whole number of rupees still at risk if nothing is done]
+Value At Risk USD: [whole number of US dollars still at risk if nothing is done]
 Minutes To Breach: [estimated whole minutes until the cargo leaves its safe range, 0 if already out of range]
 Driver Instruction: [one short imperative sentence for the driver]
 Reasoning: [2-3 sentences]

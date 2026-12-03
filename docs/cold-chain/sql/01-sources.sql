@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS `shipments` (
   `truck_id` STRING COMMENT 'Truck carrying the shipment',
   `customer` STRING COMMENT 'Receiving customer',
   `cargo_type` STRING COMMENT 'What is being carried',
-  `cargo_value_inr` DOUBLE COMMENT 'Insured value of the cargo in rupees',
+  `cargo_value_usd` DOUBLE COMMENT 'Insured value of the cargo in US dollars',
   `temp_min_c` DOUBLE COMMENT 'Lowest safe cargo temperature',
   `temp_max_c` DOUBLE COMMENT 'Highest safe cargo temperature',
   `excursion_allowance_min` INT COMMENT 'Minutes the cargo may spend out of range before it must be quarantined',

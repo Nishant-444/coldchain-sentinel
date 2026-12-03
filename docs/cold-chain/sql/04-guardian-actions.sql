@@ -8,12 +8,12 @@ WITH ('changelog.mode' = 'append', 'kafka.consumer.isolation-level' = 'read-unco
 AS
 SELECT
   h.shipment_id, h.truck_id, h.reading_time, h.health_status,
-  h.cargo_type, h.customer, h.cargo_value_inr, h.cargo_temp_c, h.compressor_amps,
+  h.cargo_type, h.customer, h.cargo_value_usd, h.cargo_temp_c, h.compressor_amps,
   h.minutes_out_of_range, h.nearest_hub_id, h.hub_name,
   TRIM(REGEXP_EXTRACT(CAST(response AS STRING), '\*{0,2}Action:\*{0,2}\s*([^\n]+)', 1)) AS action,
   TRIM(REGEXP_EXTRACT(CAST(response AS STRING), '\*{0,2}Risk Level:\*{0,2}\s*([^\n]+)', 1)) AS risk_level,
   NULLIF(TRIM(REGEXP_EXTRACT(CAST(response AS STRING), '\*{0,2}Target Hub:\*{0,2}\s*([^\n]+)', 1)), 'N/A') AS target_hub,
-  TRY_CAST(REGEXP_REPLACE(TRIM(REGEXP_EXTRACT(CAST(response AS STRING), '\*{0,2}Value At Risk INR:\*{0,2}\s*([^\n]+)', 1)), '[^0-9]', '') AS BIGINT) AS value_at_risk_inr,
+  TRY_CAST(REGEXP_REPLACE(TRIM(REGEXP_EXTRACT(CAST(response AS STRING), '\*{0,2}Value At Risk USD:\*{0,2}\s*([^\n]+)', 1)), '[^0-9]', '') AS BIGINT) AS value_at_risk_usd,
   TRY_CAST(REGEXP_REPLACE(TRIM(REGEXP_EXTRACT(CAST(response AS STRING), '\*{0,2}Minutes To Breach:\*{0,2}\s*([^\n]+)', 1)), '[^0-9]', '') AS INT) AS minutes_to_breach,
   TRIM(REGEXP_EXTRACT(CAST(response AS STRING), '\*{0,2}Driver Instruction:\*{0,2}\s*([^\n]+)', 1)) AS driver_instruction,
   TRIM(REGEXP_EXTRACT(CAST(response AS STRING), '\*{0,2}Reasoning:\*{0,2}\s*([\s\S]+?)$', 1)) AS reasoning,
@@ -27,7 +27,7 @@ LATERAL TABLE(AI_RUN_AGENT(
   CONCAT(
     'SHIPMENT ', h.shipment_id, ' on truck ', h.truck_id, ' | ', h.origin, ' -> ', h.destination, '\n',
     'Customer: ', h.customer, ' | Cargo: ', h.cargo_type,
-    ' | Value: INR ', CAST(CAST(h.cargo_value_inr AS BIGINT) AS STRING), '\n',
+    ' | Value: USD ', CAST(CAST(h.cargo_value_usd AS BIGINT) AS STRING), '\n',
     'HEALTH STATUS: ', h.health_status, '\n',
     'Cargo temp (20s avg / max): ', CAST(h.cargo_temp_c AS STRING), 'C / ', CAST(h.cargo_temp_max_c AS STRING),
     'C | Safe range: ', CAST(h.temp_min_c AS STRING), 'C to ', CAST(h.temp_max_c AS STRING), 'C\n',

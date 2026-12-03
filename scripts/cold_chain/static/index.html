@@ -2,203 +2,453 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>ColdChain Sentinel · Control Tower</title>
+<title>ColdChain Sentinel</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
+  /* House style: .claude/skills/coldchain-ui/SKILL.md */
   :root {
-    --bg: #0b1320; --panel: #121c2d; --line: #22314a; --ink: #e6edf7; --mute: #8a9ab3;
-    --ok: #2bb673; --warn: #f2b134; --bad: #e5484d; --crit: #b42fd6; --cold: #46b7e8;
+    --page: #eef1f4; --panel: #fff; --ink: #1b2329; --soft: #5b6770; --rule: #d5dbe0; --tint: #f6f8f9;
+    --ok: #1e8a52; --door: #2f7fb8; --warn: #b7791f; --bad: #c8382b; --crit: #7b3fb0;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; font: 14px/1.4 "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--ink); }
-  header { display: flex; align-items: center; gap: 16px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
-  header h1 { font-size: 18px; margin: 0; letter-spacing: .3px; }
-  header h1 span { color: var(--cold); }
-  header .tag { color: var(--mute); font-size: 12px; }
-  header .live { margin-left: auto; font-size: 12px; color: var(--mute); }
-  header .live b { color: var(--ok); }
-  .kpis { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; padding: 12px 20px; }
-  .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
-  .kpi .v { font-size: 22px; font-weight: 650; margin-top: 2px; font-variant-numeric: tabular-nums; }
-  .kpi .l { color: var(--mute); font-size: 11px; text-transform: uppercase; letter-spacing: .6px; }
-  .kpi.good .v { color: var(--ok); } .kpi.bad .v { color: var(--bad); } .kpi.cold .v { color: var(--cold); }
-  main { display: grid; grid-template-columns: 1.15fr 1fr; gap: 12px; padding: 0 20px 20px; }
-  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
-  .panel h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .8px; color: var(--mute);
-              margin: 0; padding: 10px 14px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; }
-  .panel h2 small { text-transform: none; letter-spacing: 0; color: var(--cold); }
-  #map { height: 430px; background: #0e1726; }
-  .left { display: flex; flex-direction: column; gap: 12px; }
-  .fleet { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 10px; }
-  .truck { border: 1px solid var(--line); border-radius: 8px; padding: 8px; cursor: pointer; background: #0f1828; }
-  .truck.sel { outline: 2px solid var(--cold); }
-  .truck .id { font-weight: 650; display: flex; justify-content: space-between; }
-  .truck .cargo { color: var(--mute); font-size: 11px; height: 30px; overflow: hidden; }
-  .truck .temp { font-size: 20px; font-weight: 650; font-variant-numeric: tabular-nums; }
-  .pill { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 999px; letter-spacing: .4px; }
-  .HEALTHY { background: rgba(43,182,115,.15); color: var(--ok); }
-  .DOOR_OPEN { background: rgba(70,183,232,.15); color: var(--cold); }
-  .EARLY_WARNING { background: rgba(242,177,52,.18); color: var(--warn); }
-  .BREACH { background: rgba(229,72,77,.18); color: var(--bad); }
-  .COMPROMISED { background: rgba(180,47,214,.2); color: #d98af0; }
-  .detail { padding: 12px 14px; }
-  .detail .row { display: flex; gap: 18px; flex-wrap: wrap; color: var(--mute); font-size: 12px; margin-bottom: 8px; }
-  .detail .row b { color: var(--ink); font-weight: 600; }
-  canvas { width: 100%; height: 170px; display: block; }
-  .feed { max-height: 790px; overflow-y: auto; }
-  .act { padding: 12px 14px; border-bottom: 1px solid var(--line); }
-  .act .top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .act .action { font-weight: 700; font-size: 13px; }
-  .act .when { margin-left: auto; color: var(--mute); font-size: 11px; }
-  .act .instr { margin: 6px 0 4px; padding: 6px 10px; border-left: 3px solid var(--cold); background: #0f1828; }
-  .act .why { color: var(--mute); font-size: 12px; }
-  .risk-LOW { color: var(--ok); } .risk-MEDIUM { color: var(--warn); } .risk-HIGH { color: var(--bad); } .risk-CRITICAL { color: #d98af0; }
-  .hubs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 10px; font-size: 12px; }
-  .hub { border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
-  .hub b { display: block; font-size: 12px; }
-  .hub .full { color: var(--bad); }
-  .empty { color: var(--mute); padding: 18px 14px; }
-  .err { color: var(--warn); font-size: 11px; padding: 0 20px; }
-  .leaflet-container { font: inherit; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.5 "Segoe UI", system-ui, -apple-system, sans-serif; }
+  h1, h2, h3, p { margin: 0; }
+  a { color: var(--door); }
+  :focus-visible { outline: 2px solid var(--door); outline-offset: 2px; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* top bar */
+  .bar { display: flex; align-items: center; gap: 28px; padding: 0 24px; height: 52px; background: var(--panel); border-bottom: 1px solid var(--rule); }
+  .bar h1 { font-size: 16px; font-weight: 600; }
+  .bar nav { display: flex; gap: 4px; height: 100%; }
+  .bar nav a { display: flex; align-items: center; padding: 0 12px; color: var(--soft); text-decoration: none; border-bottom: 2px solid transparent; }
+  .bar nav a:hover { color: var(--ink); }
+  .bar nav a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--ink); font-weight: 600; }
+  .bar .updated { margin-left: auto; color: var(--soft); font-size: 13px; }
+  .bar .updated.off { color: var(--bad); }
+
+  .wrap { max-width: 1440px; margin: 0 auto; padding: 20px 24px 32px; }
+  .summary { font-size: 16px; margin-bottom: 20px; max-width: 110ch; }
+  .summary b { font-weight: 600; }
+
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 16px; align-items: start; }
+  .col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .panel { background: var(--panel); border: 1px solid var(--rule); border-radius: 4px; min-width: 0; }
+  .panel h2 { font-size: 14px; font-weight: 600; padding: 12px 16px; border-bottom: 1px solid var(--rule); display: flex; gap: 12px; }
+  .panel h2 span { margin-left: auto; font-weight: 400; color: var(--soft); }
+
+  /* status: square + word */
+  .st { white-space: nowrap; }
+  .st::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; vertical-align: 1px; background: currentColor; }
+  .HEALTHY { color: var(--ok); } .DOOR_OPEN { color: var(--door); } .EARLY_WARNING { color: var(--warn); }
+  .BREACH { color: var(--bad); } .COMPROMISED { color: var(--crit); }
+
+  /* action needed */
+  .inc { padding: 14px 16px; border-bottom: 1px solid var(--rule); }
+  .inc:last-child { border-bottom: 0; }
+  .inc .who { display: flex; gap: 10px; align-items: baseline; }
+  .inc .who b { font-weight: 600; }
+  .inc .who .cargo { color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .inc .who .st { margin-left: auto; }
+  .inc .what { font-size: 20px; font-weight: 600; margin: 6px 0 2px; display: flex; gap: 12px; align-items: baseline; }
+  .inc .what small { font-size: 13px; font-weight: 400; color: var(--soft); }
+  .inc .say { max-width: 70ch; }
+  .inc .before { color: var(--soft); font-size: 13px; margin-top: 8px; }
+  .inc.resolved { background: var(--tint); }
+  .inc.resolved .what { font-size: 16px; color: var(--ok); }
+  .inc.resolved .say { color: var(--soft); }
+  details { margin-top: 8px; font-size: 13px; }
+  summary { cursor: pointer; color: var(--door); width: fit-content; }
+  details dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 14px; margin: 8px 0; }
+  details dt { color: var(--soft); }
+  details dd { margin: 0; }
+  details p { color: var(--soft); max-width: 72ch; }
+  .none { padding: 16px; color: var(--soft); max-width: 60ch; }
+  #incidents { max-height: 600px; overflow-y: auto; }
+
+  /* map */
+  #map { display: block; width: 100%; height: 480px; }
+  #map .land { fill: #e3e8ec; stroke: #c3ccd3; }
+  #map .route { stroke: #aab5be; stroke-width: 1.5; stroke-dasharray: 4 4; }
+  #map .route.sel { stroke: var(--ink); stroke-dasharray: none; }
+  #map .city { fill: #8995a0; }
+  #map text { font: 12px "Segoe UI", system-ui, sans-serif; fill: var(--soft); paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; }
+  #map .hub { fill: #fff; stroke: #5b6770; stroke-width: 1.5; }
+  #map .hub.full { stroke: var(--bad); }
+  #map text.hub-label { fill: var(--ink); }
+  #map .truck { cursor: pointer; stroke: #fff; stroke-width: 2; }
+  #map .ring { fill: none; stroke: var(--ink); stroke-width: 1.5; }
+  #map text.truck-label { font-weight: 600; font-size: 13px; }
+  .key { display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 10px 16px; border-top: 1px solid var(--rule); color: var(--soft); font-size: 13px; }
+  .key .hubkey::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border: 1.5px solid var(--soft); vertical-align: 0; }
+
+  /* fleet table */
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-weight: 400; color: var(--soft); font-size: 13px; padding: 8px 16px; border-bottom: 1px solid var(--rule); }
+  td { padding: 9px 16px; border-bottom: 1px solid #eceff2; }
+  tr:last-child td { border-bottom: 0; }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover { background: var(--tint); }
+  tbody tr.sel { background: #e8eef3; }
+  td.r, th.r { text-align: right; }
+  td, th { white-space: nowrap; }
+  td.cargo { white-space: normal; }
+  td .sub { color: var(--soft); }
+
+  /* detail */
+  .facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; padding: 14px 16px; }
+  .facts dt { color: var(--soft); font-size: 13px; }
+  .facts dd { margin: 0; }
+  .facts dd.bad { color: var(--bad); font-weight: 600; }
+  canvas { display: block; width: 100%; height: 200px; }
+  .chartwrap { padding: 0 16px 12px; }
+  .chartkey { color: var(--soft); font-size: 13px; margin-top: 4px; }
+
+  footer { color: var(--soft); font-size: 13px; margin-top: 16px; }
+  footer .warn { color: var(--warn); }
+
+  /* how it works */
+  .guide { max-width: 760px; margin: 0 auto; background: var(--panel); border: 1px solid var(--rule); border-radius: 4px; padding: 28px 32px; }
+  .guide h2 { font-size: 20px; font-weight: 600; margin-bottom: 6px; }
+  .guide h3 { font-size: 16px; font-weight: 600; margin: 24px 0 8px; }
+  .guide > p { max-width: 64ch; }
+  .guide ol { margin: 0; padding-left: 20px; }
+  .guide li { margin-bottom: 6px; max-width: 66ch; }
+  .guide table td, .guide table th { padding: 6px 12px 6px 0; }
+  .guide table td:first-child { white-space: nowrap; font-weight: 600; }
+  .guide figure { margin: 10px 0 14px; }
+  .guide figure img { display: block; width: 100%; border: 1px solid var(--rule); border-radius: 4px; }
+  .guide figcaption { color: var(--soft); font-size: 13px; margin-top: 4px; }
+  .guide .lineage { margin-top: 16px; }
+  .guide pre { background: var(--tint); border: 1px solid var(--rule); border-radius: 4px; padding: 12px 14px; overflow-x: auto; font-size: 13px; margin: 0; }
+
+  [hidden] { display: none !important; }
+  @media (max-width: 1000px) {
+    .cols { grid-template-columns: 1fr; }
+    #map { height: 420px; }
+  }
+  @media (max-width: 600px) {
+    .wrap { padding: 14px; } .bar { padding: 0 14px; gap: 12px; } .bar .updated { display: none; }
+    .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .guide { padding: 20px; }
+    .hide-sm { display: none; }
+  }
 </style>
 </head>
 <body>
-<header>
-  <h1>❄ ColdChain <span>Sentinel</span></h1>
-  <div class="tag">Real-time cold-chain protection · Confluent Cloud Kafka + Flink + Streaming Agents + Lightning Tables</div>
-  <div class="live" id="live">connecting…</div>
-</header>
-<section class="kpis">
-  <div class="kpi cold"><div class="l">Trucks live</div><div class="v" id="k-trucks">–</div></div>
-  <div class="kpi"><div class="l">Cargo in transit</div><div class="v" id="k-fleet">–</div></div>
-  <div class="kpi"><div class="l">Agent decisions</div><div class="v" id="k-dec">–</div></div>
-  <div class="kpi good"><div class="l">Value protected</div><div class="v" id="k-prot">–</div></div>
-  <div class="kpi bad"><div class="l">Quarantined (not shipped to patients)</div><div class="v" id="k-quar">–</div></div>
-  <div class="kpi cold"><div class="l">Warning before breach</div><div class="v" id="k-lead">–</div></div>
-</section>
-<div class="err" id="err"></div>
-<main>
-  <div class="left">
-    <div class="panel"><h2>Live fleet map <small>reefer_telemetry · Kafka</small></h2><div id="map"></div></div>
-    <div class="panel"><h2>Fleet <small>shipment_health · Flink ML_DETECT_ANOMALIES</small></h2><div class="fleet" id="fleet"></div></div>
-    <div class="panel"><h2 id="detail-title">Cargo temperature</h2>
-      <div class="detail"><div class="row" id="detail-row"></div><canvas id="chart" width="900" height="170"></canvas></div></div>
+<div class="bar">
+  <h1>ColdChain Sentinel</h1>
+  <nav>
+    <a href="#tower" id="nav-tower">Control tower</a>
+    <a href="#how-it-works" id="nav-guide">How it works</a>
+  </nav>
+  <div class="updated" id="updated">Connecting…</div>
+</div>
+
+<div class="wrap" id="tower">
+  <p class="summary" id="summary">Waiting for the fleet…</p>
+
+  <div class="cols">
+   <div class="col">
+    <section class="panel">
+      <h2>Action needed <span id="dec-count"></span></h2>
+      <div id="incidents"></div>
+    </section>
+    <section class="panel">
+      <h2>Fleet</h2>
+      <table>
+        <thead><tr><th>Truck</th><th>Cargo</th><th class="r">Temperature</th><th class="r hide-sm">Safe range</th><th>Status</th></tr></thead>
+        <tbody id="fleet"></tbody>
+      </table>
+    </section>
+   </div>
+   <div class="col">
+    <section class="panel">
+      <h2>Map <span>Select a truck to see its details</span></h2>
+      <svg id="map" role="img" aria-label="Map of the trucks, their routes and the cold hubs"></svg>
+      <div class="key">
+        <span class="st HEALTHY">Healthy</span><span class="st DOOR_OPEN">Door open</span><span class="st EARLY_WARNING">Early warning</span>
+        <span class="st BREACH">Breach</span><span class="st COMPROMISED">Compromised</span><span class="hubkey">Cold hub, red if nearly full</span>
+      </div>
+    </section>
+    <section class="panel">
+      <h2 id="detail-title">Truck</h2>
+      <dl class="facts" id="facts"></dl>
+      <div class="chartwrap">
+        <canvas id="chart"></canvas>
+        <p class="chartkey">Line: cargo temperature. Dashed: the highest temperature the anomaly detector expects. Green band: safe range.</p>
+      </div>
+    </section>
+   </div>
   </div>
-  <div class="left">
-    <div class="panel"><h2>Cold Chain Guardian decisions <small id="src-actions"></small></h2><div class="feed" id="feed"></div></div>
-    <div class="panel"><h2>Partner cold hubs <small id="src-hubs"></small></h2><div class="hubs" id="hubs"></div></div>
-  </div>
-</main>
+
+  <footer id="footer"></footer>
+</div>
+
+<div class="wrap" id="how-it-works" hidden>
+  <article class="guide">
+    <h2>How it works</h2>
+    <p>ColdChain Sentinel watches refrigerated trucks and decides what to do before the cargo spoils.</p>
+
+    <h3>From sensor to decision</h3>
+    <ol>
+      <li><b>Trucks report.</b> Every 2 seconds, each truck sends its cargo temperature, compressor current, door state and position to Kafka.
+        <figure><a href="/images/02-reefer-telemetry-live-messages.jpg" target="_blank"><img src="/images/02-reefer-telemetry-live-messages.jpg" alt="Truck readings arriving in the reefer_telemetry topic." loading="lazy"></a><figcaption>Truck readings arriving in the reefer_telemetry topic.</figcaption></figure></li>
+      <li><b>Flink checks.</b> Each reading is matched with its shipment's safe range and the nearest cold hub, then grouped into 20-second windows. An anomaly detector learns each shipment's normal temperature curve and flags warming before the limit is reached.
+        <figure><a href="/images/06-flink-statements-running.jpg" target="_blank"><img src="/images/06-flink-statements-running.jpg" alt="The two Flink jobs running in the compute pool." loading="lazy"></a><figcaption>The two Flink jobs running in the compute pool.</figcaption></figure></li>
+      <li><b>The agent decides.</b> Only windows that aren't healthy go to the AI agent, which runs on Claude hosted in Confluent. It picks one action and writes an instruction for the driver.
+        <figure><a href="/images/10-guardian-actions-agent-reasoning.jpg" target="_blank"><img src="/images/10-guardian-actions-agent-reasoning.jpg" alt="One decision in guardian_actions, with the agent's instruction and reasoning." loading="lazy"></a><figcaption>One decision in guardian_actions, with the agent's instruction and reasoning.</figcaption></figure></li>
+      <li><b>This page shows it.</b> Decisions and hub capacity are read from Lightning Tables. AI assistants can query the same data over MCP.
+        <figure><a href="/images/11-lightning-tables-active.jpg" target="_blank"><img src="/images/11-lightning-tables-active.jpg" alt="The four Lightning Tables this page reads." loading="lazy"></a><figcaption>The four Lightning Tables this page reads.</figcaption></figure></li>
+    </ol>
+    <p class="lineage">The whole chain, as Confluent's Stream Lineage draws it:</p>
+    <figure><a href="/images/04-stream-lineage-inputs.jpg" target="_blank"><img src="/images/04-stream-lineage-inputs.jpg" alt="Inputs: trucks, shipments and hubs feed the first Flink job." loading="lazy"></a><figcaption>Inputs: trucks, shipments and hubs feed the first Flink job.</figcaption></figure>
+    <figure><a href="/images/05-stream-lineage-agent-output.jpg" target="_blank"><img src="/images/05-stream-lineage-agent-output.jpg" alt="Output: shipment health feeds the agent, whose decisions reach this page." loading="lazy"></a><figcaption>Output: shipment health feeds the agent, whose decisions reach this page.</figcaption></figure>
+
+    <h3>Statuses</h3>
+    <table>
+      <tr><td class="st HEALTHY">Healthy</td><td>Temperature is normal.</td></tr>
+      <tr><td class="st DOOR_OPEN">Door open</td><td>The cargo door has been open for 10 seconds or more.</td></tr>
+      <tr><td class="st EARLY_WARNING">Early warning</td><td>Warming faster than expected, or the compressor is off. The cargo is still within its safe range.</td></tr>
+      <tr><td class="st BREACH">Breach</td><td>Outside the safe range.</td></tr>
+      <tr><td class="st COMPROMISED">Compromised</td><td>Outside the safe range for longer than the shipment allows.</td></tr>
+    </table>
+
+    <h3>What the agent can decide</h3>
+    <table>
+      <tr><td>Keep monitoring</td><td>Nothing urgent. The driver checks the door or settings.</td></tr>
+      <tr><td>Deliver faster</td><td>The destination is closer than the point of spoilage.</td></tr>
+      <tr><td>Reroute to cold hub</td><td>Move the cargo into a nearby cold store that has room.</td></tr>
+      <tr><td>Send a backup truck</td><td>The hub is full, so a standby truck meets this one to take the cargo.</td></tr>
+      <tr><td>Quarantine the cargo</td><td>It can no longer be trusted, so it's held for quality checks and never delivered.</td></tr>
+    </table>
+
+    <h3>Run it</h3>
+<pre>uv run deploy --lab agentic-pit-decisions   # Confluent Cloud environment
+uv run coldchain-setup                      # Flink jobs and the agent
+uv run coldchain-sim                        # start the trucks
+uv run coldchain-setup --lightning          # serve results as Lightning Tables
+uv run coldchain-dashboard                  # this page</pre>
+  </article>
+</div>
+
 <script>
-const inr = v => v == null ? "–" : v >= 1e7 ? "₹" + (v / 1e7).toFixed(2) + " Cr" : v >= 1e5 ? "₹" + (v / 1e5).toFixed(1) + " L" : "₹" + Math.round(v).toLocaleString("en-IN");
-const time = s => s ? new Date(s).toLocaleTimeString() : "";
-const colors = { HEALTHY: "#2bb673", DOOR_OPEN: "#46b7e8", EARLY_WARNING: "#f2b134", BREACH: "#e5484d", COMPROMISED: "#b42fd6" };
+const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-let selected = "TRK-104";
+// US dollars, international units: $950, $17K, $220K, $1.2M
+const usd = v => { if (v == null) return "–"; const a = Math.abs(v);
+  return a >= 1e9 ? "$" + +(v / 1e9).toFixed(2) + "B" : a >= 1e6 ? "$" + +(v / 1e6).toFixed(2) + "M"
+       : a >= 1e3 ? "$" + +(v / 1e3).toFixed(1) + "K" : "$" + Math.round(v).toLocaleString("en-US"); };
+// Lightning returns timestamps without a zone; they are UTC.
+const asDate = s => { s = String(s).replace(" ", "T"); return new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(s) ? s : s + "Z"); };
+const clock = s => s ? asDate(s).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+const shortCargo = s => String(s || "").replace(/\s*\(.*\)\s*$/, "");
+const COLORS = { HEALTHY: "#1e8a52", DOOR_OPEN: "#2f7fb8", EARLY_WARNING: "#b7791f", BREACH: "#c8382b", COMPROMISED: "#7b3fb0" };
+const STATUS = { HEALTHY: "Healthy", DOOR_OPEN: "Door open", EARLY_WARNING: "Early warning", BREACH: "Breach", COMPROMISED: "Compromised" };
+const ACTION = { MONITOR: "Keep monitoring", EXPEDITE_DELIVERY: "Deliver faster", REROUTE_TO_HUB: "Reroute to cold hub",
+                 DISPATCH_BACKUP_TRUCK: "Send a backup truck", QUARANTINE_CARGO: "Quarantine the cargo" };
+const RISK = { LOW: "Low risk", MEDIUM: "Medium risk", HIGH: "High risk", CRITICAL: "Critical" };
+const RISK_RANK = { CRITICAL: 4, HIGH: 3, MEDIUM: 2, LOW: 1 };
+const STATUS_RANK = { COMPROMISED: 5, BREACH: 4, EARLY_WARNING: 3, DOOR_OPEN: 2, HEALTHY: 1 };
+const statusOf = t => t.health ? t.health.health_status : "HEALTHY";
+const st = s => `<span class="st ${esc(s)}">${esc(STATUS[s] || s)}</span>`;
 
-const map = L.map("map", { zoomControl: false }).setView([20.5, 78.9], 5);
-L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", { attribution: "© OpenStreetMap © CARTO" }).addTo(map);
-const markers = {}, hubMarkers = {};
+let selected = "TRK-104", last = null;
+const openWhy = new Set();
 
-function statusOf(t) { return t.health ? t.health.health_status : "HEALTHY"; }
+// ---------- pages ----------
+function showPage() {
+  const guide = location.hash === "#how-it-works";
+  $("tower").hidden = guide; $("how-it-works").hidden = !guide;
+  $("nav-tower").toggleAttribute("aria-current", !guide); $("nav-guide").toggleAttribute("aria-current", guide);
+  if (!guide) { $("nav-tower").setAttribute("aria-current", "page"); if (last) render(last); }
+  else $("nav-guide").setAttribute("aria-current", "page");
+  scrollTo(0, 0);
+}
+addEventListener("hashchange", showPage);
 
-function render(s) {
-  const k = s.kpis;
-  document.getElementById("k-trucks").textContent = k.trucks;
-  document.getElementById("k-fleet").textContent = inr(k.fleet_value_inr);
-  document.getElementById("k-dec").textContent = k.agent_decisions;
-  document.getElementById("k-prot").textContent = inr(k.value_protected_inr);
-  document.getElementById("k-quar").textContent = inr(k.value_quarantined_inr);
-  document.getElementById("k-lead").textContent = k.early_warning_minutes == null ? "–" : k.early_warning_minutes + " min";
-  document.getElementById("live").innerHTML = `<b>●</b> live · ${new Date().toLocaleTimeString()}`;
-  document.getElementById("src-actions").textContent = s.sources.actions;
-  document.getElementById("src-hubs").textContent = s.sources.hubs;
-  document.getElementById("err").textContent = [s.sources.lightning_error, ...s.errors].filter(Boolean).join(" · ");
+// ---------- map, drawn locally ----------
+const CITIES = {
+  Pune: [18.5204, 73.8567], Mumbai: [19.0760, 72.8777], Hyderabad: [17.3850, 78.4867], Bengaluru: [12.9716, 77.5946],
+  Ahmedabad: [23.0225, 72.5714], Jaipur: [26.9124, 75.7873], Visakhapatnam: [17.6868, 83.2185], Chennai: [13.0827, 80.2707],
+  Kochi: [9.9312, 76.2673], Delhi: [28.6139, 77.2090], Lucknow: [26.8467, 80.9462], Kolkata: [22.5726, 88.3639],
+  Bhubaneswar: [20.2961, 85.8245], Indore: [22.7196, 75.8577], Nagpur: [21.1458, 79.0882],
+};
+// Simplified outline of India as [lon, lat]. A backdrop, not a survey map.
+const INDIA = [[68.2,23.6],[68.8,24.3],[70.0,24.4],[71.1,24.5],[70.6,25.7],[70.1,26.6],[69.5,27.0],[70.4,28.0],[71.6,27.9],[72.8,28.9],[73.4,29.9],[74.5,30.9],[74.6,31.9],[75.3,32.3],[74.6,32.8],[73.8,33.8],[74.3,34.8],[75.8,35.5],[77.8,35.5],[78.9,34.3],[78.7,32.6],[79.4,31.0],[81.0,30.2],[80.1,28.8],[81.9,27.9],[83.3,27.4],[84.6,27.3],[85.9,26.6],[87.0,26.4],[88.1,26.6],[88.1,27.9],[88.8,28.1],[88.9,27.3],[89.8,26.7],[92.0,26.8],[91.9,27.8],[94.0,28.9],[95.4,29.2],[96.6,28.9],[97.4,28.0],[97.1,27.1],[95.2,26.6],[94.6,25.4],[94.2,23.9],[93.4,23.0],[93.2,22.2],[92.7,21.95],[92.2,23.7],[91.6,22.9],[91.2,23.5],[91.6,24.1],[92.2,24.9],[90.5,25.2],[89.8,25.4],[89.8,26.0],[88.6,26.4],[88.1,25.9],[88.5,25.2],[88.0,24.6],[88.7,24.2],[88.6,23.6],[89.0,22.9],[89.0,21.7],[88.2,21.6],[87.5,21.6],[86.9,20.8],[86.4,19.9],[84.9,19.3],[83.3,17.7],[82.3,16.6],[80.9,15.8],[80.1,15.2],[80.3,13.1],[79.8,11.5],[79.8,10.3],[79.0,9.3],[78.2,8.9],[77.5,8.1],[77.0,8.3],[76.3,9.9],[75.8,11.2],[75.0,12.6],[74.6,13.3],[74.1,14.8],[73.8,15.6],[73.4,16.9],[73.0,18.0],[72.8,19.0],[72.8,20.0],[72.9,21.0],[72.6,22.2],[72.0,21.2],[70.4,21.0],[69.6,22.4],[68.9,22.6]];
+const S = 26, COS = Math.cos(22 * Math.PI / 180), LON0 = 67.5, LAT0 = 36.2;
+const px = (lat, lon) => [(lon - LON0) * COS * S, (LAT0 - lat) * S];
+const svg = $("map");
+svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+const landPath = "M" + INDIA.map(([lo, la]) => px(la, lo).map(n => n.toFixed(1)).join(",")).join("L") + "Z";
 
-  // Map
+function frame(points) {  // fit the routes and hubs in use, not all of India
+  const xy = points.map(([la, lo]) => px(la, lo)), pad = 40;
+  const xs = xy.map(p => p[0]), ys = xy.map(p => p[1]);
+  const x0 = Math.min(...xs) - pad, y0 = Math.min(...ys) - pad;
+  svg.setAttribute("viewBox", `${x0.toFixed(0)} ${y0.toFixed(0)} ${(Math.max(...xs) + pad * 3 - x0).toFixed(0)} ${(Math.max(...ys) + pad - y0).toFixed(0)}`);
+}
+
+function drawMap(s, targetHubs) {
+  const pts = s.hubs.map(h => [h.latitude, h.longitude]);
+  for (const t of s.trucks) for (const c of [t.manifest.origin, t.manifest.destination]) if (CITIES[c]) pts.push(CITIES[c]);
+  frame(pts.length ? pts : Object.values(CITIES));
+  const parts = [`<path class="land" d="${landPath}"/>`], ends = new Set();
   for (const t of s.trucks) {
-    const st = statusOf(t), c = colors[st];
-    const html = `<b>${t.truck_id}</b> ${esc(t.manifest.cargo_type || "")}<br>${t.cargo_temp_c.toFixed(2)} °C · ${st}<br>${esc(t.manifest.origin || "")} → ${esc(t.manifest.destination || "")}`;
-    if (!markers[t.truck_id]) markers[t.truck_id] = L.circleMarker([t.latitude, t.longitude], { radius: 8, weight: 2 }).addTo(map).bindTooltip(html);
-    markers[t.truck_id].setLatLng([t.latitude, t.longitude]).setStyle({ color: c, fillColor: c, fillOpacity: .85, radius: st === "HEALTHY" ? 7 : 11 }).setTooltipContent(html);
+    const m = t.manifest, a = CITIES[m.origin], b = CITIES[m.destination];
+    if (!a || !b) continue;
+    ends.add(m.origin); ends.add(m.destination);
+    const [x1, y1] = px(...a), [x2, y2] = px(...b);
+    parts.push(`<line class="route ${t.truck_id === selected ? "sel" : ""}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`);
+  }
+  // City names right next to a truck in trouble would collide with its label.
+  const busy = s.trucks.filter(t => statusOf(t) !== "HEALTHY").map(t => px(t.latitude, t.longitude));
+  for (const c of ends) {
+    const [x, y] = px(...CITIES[c]), crowded = busy.some(([bx, by]) => Math.hypot(bx - x, by - y) < 45);
+    parts.push(`<circle class="city" cx="${x}" cy="${y}" r="2.5"/>` + (crowded ? "" : `<text x="${x + 6}" y="${y + 4}">${esc(c)}</text>`));
   }
   for (const h of s.hubs) {
-    const html = `<b>${esc(h.hub_name)}</b><br>${h.free_pallets} free pallets · ${h.backup_trucks} backup trucks`;
-    if (!hubMarkers[h.hub_id]) hubMarkers[h.hub_id] = L.marker([h.latitude, h.longitude], { icon: L.divIcon({ html: "▣", className: "", iconSize: [14, 14] }) }).addTo(map).bindTooltip(html);
-    hubMarkers[h.hub_id].setTooltipContent(html);
+    const [x, y] = px(h.latitude, h.longitude);
+    parts.push(`<rect class="hub ${h.free_pallets < 4 ? "full" : ""}" x="${x - 4.5}" y="${y - 4.5}" width="9" height="9">
+      <title>${esc(h.hub_name)}: ${h.free_pallets} free pallets, ${h.backup_trucks} backup trucks</title></rect>`);
+    if ([...targetHubs].some(n => n.startsWith(h.hub_name)))
+      parts.push(`<text class="hub-label" x="${x + 12}" y="${y + 20}">${esc(h.hub_name)}, ${h.free_pallets} pallets free</text>`);
   }
+  const order = [...s.trucks].sort((a, b) => STATUS_RANK[statusOf(a)] - STATUS_RANK[statusOf(b)]);
+  for (const t of order) {
+    const s2 = statusOf(t), c = COLORS[s2], [x, y] = px(t.latitude, t.longitude), alert = s2 !== "HEALTHY";
+    if (t.truck_id === selected) parts.push(`<circle class="ring" cx="${x}" cy="${y}" r="${alert ? 13 : 11}"/>`);
+    parts.push(`<circle class="truck" data-truck="${esc(t.truck_id)}" cx="${x}" cy="${y}" r="${alert ? 8 : 6}" fill="${c}">
+      <title>${esc(t.truck_id)}: ${esc(shortCargo(t.manifest.cargo_type))}, ${t.cargo_temp_c.toFixed(1)} °C, ${STATUS[s2]}</title></circle>`);
+    if (alert || t.truck_id === selected) parts.push(`<text class="truck-label" x="${x + 12}" y="${y - 9}" style="fill:${alert ? c : "var(--ink)"}">${esc(t.truck_id)}</text>`);
+  }
+  svg.innerHTML = parts.join("");
+}
 
-  // Fleet cards
-  document.getElementById("fleet").innerHTML = s.trucks.map(t => {
-    const st = statusOf(t), m = t.manifest;
-    return `<div class="truck ${t.truck_id === selected ? "sel" : ""}" onclick="selected='${t.truck_id}';tick()">
-      <div class="id">${t.truck_id}<span class="pill ${st}">${st.replace("_", " ")}</span></div>
-      <div class="cargo">${esc(m.cargo_type || "")}</div>
-      <div class="temp" style="color:${colors[st]}">${t.cargo_temp_c.toFixed(1)}°C</div>
-      <div class="cargo">${t.compressor_amps > 0.5 ? "compressor " + t.compressor_amps.toFixed(1) + " A" : "⚠ compressor OFF"}${t.door_open ? " · door open" : ""}</div>
+// ---------- action needed: one entry per truck ----------
+function incidents(s) {
+  const byTruck = {};
+  for (const a of [...s.actions].sort((x, y) => +asDate(x.reading_time || 0) - +asDate(y.reading_time || 0)))
+    (byTruck[a.truck_id] ||= []).push(a);
+  return Object.entries(byTruck).map(([truck, list]) => {
+    const latest = list[list.length - 1], changes = [];
+    for (const a of list) if (!changes.length || changes[changes.length - 1].action !== a.action) changes.push(a);
+    const t = s.trucks.find(x => x.truck_id === truck);
+    return { truck, latest, changes, t, resolved: t && statusOf(t) === "HEALTHY" };
+  }).sort((a, b) => a.resolved - b.resolved || (RISK_RANK[b.latest.risk_level] || 0) - (RISK_RANK[a.latest.risk_level] || 0));
+}
+
+function renderIncidents(list) {
+  $("incidents").innerHTML = list.map(({ truck, latest: a, changes, t, resolved }) => {
+    const m = t ? t.manifest : {}, now = t ? statusOf(t) : a.health_status;
+    const route = m.origin ? `, ${esc(m.origin)} to ${esc(m.destination)}` : "";
+    const before = changes.slice(0, -1).slice(-3).map(x => `${esc(ACTION[x.action] || x.action)} at ${clock(x.reading_time)}`).join(", then ");
+    return `<div class="inc ${resolved ? "resolved" : ""}">
+      <div class="who"><b>${esc(truck)}</b><span class="cargo">${esc(shortCargo(a.cargo_type))}${route}</span>${st(now)}</div>
+      <div class="what">${resolved ? "Back to normal" : esc(ACTION[a.action] || a.action || "Deciding…")}
+        ${resolved ? "" : `<small>${esc(RISK[a.risk_level] || "")}, decided at ${clock(a.reading_time)}</small>`}</div>
+      <p class="say">${resolved ? "Last instruction: " : ""}${esc(a.driver_instruction)}</p>
+      ${before && !resolved ? `<p class="before">Earlier: ${before}</p>` : ""}
+      <details data-why="${esc(truck)}" ${openWhy.has(truck) ? "open" : ""}>
+        <summary>Why</summary>
+        <dl>
+          <dt>Value at risk</dt><dd class="num">${usd(a.value_at_risk_usd)}</dd>
+          <dt>Minutes to breach</dt><dd class="num">${a.minutes_to_breach ?? "unknown"}</dd>
+          ${a.target_hub ? `<dt>Hub</dt><dd>${esc(a.target_hub)}</dd>` : ""}
+          <dt>Compressor</dt><dd class="num">${a.compressor_amps} A</dd>
+        </dl>
+        <p>${esc(a.reasoning)}</p>
+      </details>
     </div>`;
-  }).join("") || `<div class="empty">Waiting for trucks… start <code>uv run coldchain-sim</code></div>`;
+  }).join("") || `<p class="none">Nothing needs attention. The agent only runs when a truck has a problem.</p>`;
+}
 
-  // Detail + chart
+// ---------- fleet + detail ----------
+function renderFleet(s) {
+  const trucks = [...s.trucks].sort((a, b) => STATUS_RANK[statusOf(b)] - STATUS_RANK[statusOf(a)] || a.truck_id.localeCompare(b.truck_id));
+  $("fleet").innerHTML = trucks.map(t => {
+    const m = t.manifest;
+    return `<tr data-truck="${esc(t.truck_id)}" class="${t.truck_id === selected ? "sel" : ""}" tabindex="0">
+      <td><b>${esc(t.truck_id)}</b></td><td class="cargo">${esc(shortCargo(m.cargo_type))}</td>
+      <td class="r num">${t.cargo_temp_c.toFixed(1)} °C</td><td class="r num sub hide-sm">${m.temp_min_c} to ${m.temp_max_c}</td>
+      <td>${st(statusOf(t))}</td></tr>`;
+  }).join("") || `<tr><td colspan="5" class="sub">No trucks yet. Start them with <code>uv run coldchain-sim</code>.</td></tr>`;
+}
+
+function renderDetail(s) {
   const t = s.trucks.find(x => x.truck_id === selected) || s.trucks[0];
-  if (t) {
-    const m = t.manifest, h = t.health || {};
-    document.getElementById("detail-title").innerHTML = `Cargo temperature · ${t.truck_id} <small>20 s windows · dashed = anomaly detector's expected upper bound</small>`;
-    document.getElementById("detail-row").innerHTML =
-      `<span>Cargo <b>${esc(m.cargo_type)}</b></span><span>Value <b>${inr(m.cargo_value_inr)}</b></span>
-       <span>Safe range <b>${m.temp_min_c}–${m.temp_max_c} °C</b></span><span>Route <b>${esc(m.origin)} → ${esc(m.destination)}</b></span>
-       <span>To destination <b>${t.km_to_destination} km</b></span><span>Nearest hub <b>${esc(h.hub_name || t.nearest_hub_id)}</b> (${t.km_to_nearest_hub} km)</span>
-       <span>Out of range <b>${h.minutes_out_of_range ?? 0} / ${m.excursion_allowance_min} min</b></span>`;
-    drawChart(t.history, m);
-  }
-
-  // Agent feed
-  document.getElementById("feed").innerHTML = s.actions.map(a => `
-    <div class="act">
-      <div class="top"><span class="action risk-${esc(a.risk_level)}">${esc(a.action || "…")}</span>
-        <span class="pill ${esc(a.health_status)}">${esc(a.health_status)}</span>
-        <b>${esc(a.truck_id)}</b><span style="color:var(--mute)">${esc(a.cargo_type)}</span>
-        <span class="when">${time(a.reading_time)}</span></div>
-      <div class="instr">🚚 ${esc(a.driver_instruction)}</div>
-      <div class="why">Risk <b class="risk-${esc(a.risk_level)}">${esc(a.risk_level)}</b>
-        · at risk ${inr(a.value_at_risk_inr)} · breach in ${a.minutes_to_breach ?? "?"} min
-        ${a.target_hub ? "· hub <b>" + esc(a.target_hub) + "</b>" : ""} · ${a.cargo_temp_c} °C, compressor ${a.compressor_amps} A</div>
-      <div class="why" style="margin-top:4px">${esc(a.reasoning)}</div>
-    </div>`).join("") || `<div class="empty">No incidents yet. The Guardian is only called when Flink flags a shipment, so a healthy fleet costs nothing.</div>`;
-
-  document.getElementById("hubs").innerHTML = [...s.hubs].sort((a, b) => a.hub_name.localeCompare(b.hub_name)).map(h =>
-    `<div class="hub"><b>${esc(h.hub_name)}</b><span class="${h.free_pallets < 4 ? "full" : ""}">${h.free_pallets} pallets free</span> · ${h.backup_trucks} backup</div>`).join("");
+  if (!t) { $("facts").innerHTML = ""; drawChart(null, null); return; }
+  const m = t.manifest, h = t.health || {}, hub = s.hubs.find(x => x.hub_id === t.nearest_hub_id);
+  const out = h.minutes_out_of_range ?? 0, off = t.compressor_amps <= 0.5;
+  $("detail-title").innerHTML = `${esc(t.truck_id)}, ${esc(shortCargo(m.cargo_type))}`;
+  const f = (l, v, bad) => `<div><dt>${l}</dt><dd class="num ${bad ? "bad" : ""}">${v}</dd></div>`;
+  $("facts").innerHTML = [
+    f("Route", `${esc(m.origin)} to ${esc(m.destination)}`),
+    f("Cargo value", usd(m.cargo_value_usd)),
+    f("Distance left", `${Math.round(t.km_to_destination)} km`),
+    f("Compressor", off ? "Off" : `Running, ${t.compressor_amps.toFixed(1)} A`, off),
+    f("Door", t.door_open ? "Open" : "Closed", t.door_open),
+    f("Time out of range", `${out} of ${m.excursion_allowance_min} min`, out > 0),
+    f("Nearest hub", `${esc(hub ? hub.hub_name : t.nearest_hub_id)}, ${Math.round(t.km_to_nearest_hub)} km`),
+    f("Hub space", hub ? `${hub.free_pallets} pallets free` : "–", hub && hub.free_pallets < 4),
+    f("Backup trucks at hub", hub ? hub.backup_trucks : "–"),
+  ].join("");
+  drawChart(t.history, m);
 }
 
 function drawChart(hist, m) {
-  const cv = document.getElementById("chart"), ctx = cv.getContext("2d");
-  const W = cv.width = cv.clientWidth * devicePixelRatio, H = cv.height = 170 * devicePixelRatio;
-  ctx.scale(devicePixelRatio, devicePixelRatio);
-  const w = W / devicePixelRatio, h = 170, pad = 34;
-  ctx.clearRect(0, 0, w, h);
-  if (!hist || hist.length < 2) { ctx.fillStyle = "#8a9ab3"; ctx.fillText("Waiting for Flink windows…", pad, 80); return; }
+  const cv = $("chart"), ctx = cv.getContext("2d"), dpr = devicePixelRatio || 1, w = cv.clientWidth, h = 200;
+  if (!w) return;
+  cv.width = w * dpr; cv.height = h * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+  ctx.font = "12px 'Segoe UI', system-ui, sans-serif";
+  if (!m || !hist || hist.length < 2) { ctx.fillStyle = "#5b6770"; ctx.fillText("Waiting for the first readings from Flink…", 40, 100); return; }
   const vals = hist.flatMap(p => [p.temp, p.upper]).filter(v => v != null).concat([m.temp_min_c, m.temp_max_c]);
-  let lo = Math.min(...vals) - .5, hi = Math.max(...vals) + .5;
-  const x = i => pad + (i / (hist.length - 1)) * (w - pad - 8), y = v => h - 18 - ((v - lo) / (hi - lo)) * (h - 30);
-  ctx.fillStyle = "rgba(43,182,115,.08)"; ctx.fillRect(pad, y(m.temp_max_c), w - pad - 8, y(m.temp_min_c) - y(m.temp_max_c));
-  ctx.strokeStyle = "rgba(229,72,77,.6)"; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(pad, y(m.temp_max_c)); ctx.lineTo(w - 8, y(m.temp_max_c)); ctx.stroke();
-  ctx.fillStyle = "#8a9ab3"; ctx.font = "11px Segoe UI"; ctx.setLineDash([]);
-  [lo, (lo + hi) / 2, hi].forEach(v => ctx.fillText(v.toFixed(1), 2, y(v) + 4));
-  ctx.fillText("max safe " + m.temp_max_c + "°C", w - 100, y(m.temp_max_c) - 4);
-  ctx.strokeStyle = "#f2b134"; ctx.setLineDash([5, 4]); ctx.beginPath();
-  let started = false; hist.forEach((p, i) => { if (p.upper == null) return; started ? ctx.lineTo(x(i), y(p.upper)) : ctx.moveTo(x(i), y(p.upper)); started = true; }); ctx.stroke();
-  ctx.setLineDash([]); ctx.lineWidth = 2; ctx.strokeStyle = "#46b7e8"; ctx.beginPath();
-  hist.forEach((p, i) => i ? ctx.lineTo(x(i), y(p.temp)) : ctx.moveTo(x(i), y(p.temp))); ctx.stroke(); ctx.lineWidth = 1;
-  hist.forEach((p, i) => { if (p.status !== "HEALTHY") { ctx.fillStyle = colors[p.status]; ctx.beginPath(); ctx.arc(x(i), y(p.temp), 3.5, 0, 7); ctx.fill(); } });
+  const lo = Math.min(...vals) - 1, hi = Math.max(...vals) + 1, L = 40, R = w - 4, T = 8, B = h - 22;
+  const x = i => L + (i / (hist.length - 1)) * (R - L), y = v => B - ((v - lo) / (hi - lo)) * (B - T);
+  ctx.fillStyle = "rgba(30,138,82,.10)"; ctx.fillRect(L, y(m.temp_max_c), R - L, y(m.temp_min_c) - y(m.temp_max_c));
+  ctx.strokeStyle = "#eceff2"; ctx.lineWidth = 1; ctx.fillStyle = "#5b6770";
+  for (let k = 0; k <= 4; k++) { const v = lo + (hi - lo) * k / 4; ctx.beginPath(); ctx.moveTo(L, y(v)); ctx.lineTo(R, y(v)); ctx.stroke(); ctx.fillText(v.toFixed(0) + "°", 4, y(v) + 4); }
+  [0, hist.length - 1].forEach(i => { const lbl = clock(hist[i].t); ctx.fillText(lbl, i ? R - ctx.measureText(lbl).width : L, h - 4); });
+  ctx.strokeStyle = "#b7791f"; ctx.setLineDash([4, 4]); ctx.lineWidth = 1.5; ctx.beginPath();
+  let on = false; hist.forEach((p, i) => { if (p.upper == null) return; on ? ctx.lineTo(x(i), y(p.upper)) : ctx.moveTo(x(i), y(p.upper)); on = true; }); ctx.stroke();
+  ctx.setLineDash([]); ctx.lineWidth = 2; ctx.strokeStyle = "#1b2329"; ctx.beginPath();
+  hist.forEach((p, i) => i ? ctx.lineTo(x(i), y(p.temp)) : ctx.moveTo(x(i), y(p.temp))); ctx.stroke();
 }
+
+// ---------- page ----------
+function render(s) {
+  last = s;
+  const k = s.kpis, list = incidents(s), active = list.filter(i => !i.resolved).length;
+  $("updated").classList.remove("off");
+  $("updated").textContent = `Updated ${new Date().toLocaleTimeString()}`;
+  const parts = [`<b>${k.trucks} trucks</b> on the road carrying <b>${usd(k.fleet_value_usd)}</b> of cargo.`,
+    active ? `<b>${active}</b> ${active === 1 ? "needs" : "need"} action.` : "None need action."];
+  if (k.value_protected_usd) parts.push(`${usd(k.value_protected_usd)} saved by the agent so far.`);
+  if (k.value_quarantined_usd) parts.push(`${usd(k.value_quarantined_usd)} quarantined.`);
+  if (k.early_warning_minutes != null) parts.push(`The first warning came ${k.early_warning_minutes} minutes before the breach.`);
+  $("summary").innerHTML = parts.join(" ");
+  $("dec-count").textContent = k.agent_decisions ? `${k.agent_decisions} decisions` : "";
+  if ($("tower").hidden) return;
+  drawMap(s, new Set(list.filter(i => !i.resolved).map(i => i.latest.target_hub).filter(Boolean)));
+  renderIncidents(list);
+  renderFleet(s);
+  renderDetail(s);
+  const problems = [s.sources.lightning_error, ...s.errors].filter(Boolean);
+  $("footer").innerHTML = `Decisions from ${esc(s.sources.actions)}. Hub space from ${esc(s.sources.hubs)}. Truck positions from Kafka.`
+    + problems.map(p => ` <span class="warn">${esc(p)}</span>`).join("");
+}
+
+function pick(el) { selected = el.dataset.truck; if (last) render(last); }
+document.addEventListener("click", e => { const el = e.target.closest("[data-truck]"); if (el) pick(el); });
+document.addEventListener("keydown", e => { const el = e.target.closest && e.target.closest("tr[data-truck]"); if (el && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); pick(el); } });
+document.addEventListener("toggle", e => { const id = e.target.dataset && e.target.dataset.why; if (id) e.target.open ? openWhy.add(id) : openWhy.delete(id); }, true);
+addEventListener("resize", () => last && !$("tower").hidden && renderDetail(last));
 
 async function tick() {
   try { render(await (await fetch("/api/state")).json()); }
-  catch (e) { document.getElementById("live").textContent = "dashboard offline"; }
+  catch (e) { $("updated").classList.add("off"); $("updated").textContent = "Not connected. Is coldchain-dashboard running?"; }
 }
-tick(); setInterval(tick, 2000);
+showPage(); tick(); setInterval(tick, 2000);
 </script>
 </body>
 </html>

@@ -137,10 +137,11 @@ class FlinkSession:
             raise SystemExit(f"Credential file is missing {e}.\n  {CARD_REMEDIATION}") from e
         self.base = f"{self.rest}/sql/v1/organizations/{self.org}/environments/{self.env}/statements"
         self._seq = 0
+        self.name_prefix = "f1sql"  # statement names in the Console; other labs set their own
 
     def _name(self) -> str:
         self._seq += 1
-        return f"f1sql-{int(time.time() * 1000) % 10**9}-{self._seq}"
+        return f"{self.name_prefix}-{int(time.time() * 1000) % 10**9}-{self._seq}"
 
     def submit(self, sql: str, properties: dict[str, str] | None = None) -> str:
         name = self._name()

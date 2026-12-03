@@ -79,7 +79,7 @@ class Truck:
     destination: str
     customer: str
     cargo_type: str
-    cargo_value_inr: float
+    cargo_value_usd: float
     temp_min_c: float
     temp_max_c: float
     excursion_allowance_min: int
@@ -96,21 +96,21 @@ class Truck:
 def fleet() -> list[Truck]:
     return [
         Truck("TRK-104", "Pune", "Mumbai", "Mumbai Municipal Immunisation Programme",
-              "Covid-19 and measles vaccines (2-8 C)", 18_000_000, 2.0, 8.0, 5, 5.0, 0.42, 52),
+              "Covid-19 and measles vaccines (2-8 C)", 220_000, 2.0, 8.0, 5, 5.0, 0.42, 52),
         Truck("TRK-118", "Hyderabad", "Bengaluru", "Bengaluru Hospital Pharmacy Network",
-              "Insulin pens (2-8 C)", 9_500_000, 2.0, 8.0, 10, 4.8, 0.35, 58),
+              "Insulin pens (2-8 C)", 115_000, 2.0, 8.0, 10, 4.8, 0.35, 58),
         Truck("TRK-131", "Ahmedabad", "Jaipur", "Jaipur Oncology Centre",
-              "Monoclonal antibody biologics (2-8 C)", 32_000_000, 2.0, 8.0, 10, 5.2, 0.55, 55),
+              "Monoclonal antibody biologics (2-8 C)", 385_000, 2.0, 8.0, 10, 5.2, 0.55, 55),
         Truck("TRK-221", "Visakhapatnam", "Chennai", "Chennai Seafood Exports",
-              "Frozen shrimp for export (-25 to -15 C)", 6_200_000, -25.0, -15.0, 20, -20.0, 0.48, 50),
+              "Frozen shrimp for export (-25 to -15 C)", 75_000, -25.0, -15.0, 20, -20.0, 0.48, 50),
         Truck("TRK-236", "Chennai", "Kochi", "Kochi Quick Commerce Dark Stores",
-              "Ice cream (-25 to -18 C)", 1_400_000, -25.0, -18.0, 15, -22.0, 0.30, 54),
+              "Ice cream (-25 to -18 C)", 17_000, -25.0, -18.0, 15, -22.0, 0.30, 54),
         Truck("TRK-305", "Delhi", "Lucknow", "Lucknow Dairy Retail",
-              "Fresh milk and paneer (1-6 C)", 850_000, 1.0, 6.0, 30, 3.5, 0.25, 60),
+              "Fresh milk and paneer (1-6 C)", 10_000, 1.0, 6.0, 30, 3.5, 0.25, 60),
         Truck("TRK-312", "Kolkata", "Bhubaneswar", "Bhubaneswar Fish Market",
-              "Frozen fish (-22 to -15 C)", 2_300_000, -22.0, -15.0, 20, -18.5, 0.60, 48),
+              "Frozen fish (-22 to -15 C)", 28_000, -22.0, -15.0, 20, -18.5, 0.60, 48),
         Truck("TRK-340", "Indore", "Nagpur", "Nagpur District Health Office",
-              "Rotavirus vaccines (2-8 C)", 7_800_000, 2.0, 8.0, 10, 5.0, 0.40, 53),
+              "Rotavirus vaccines (2-8 C)", 94_000, 2.0, 8.0, 10, 5.0, 0.40, 53),
     ]
 
 
@@ -183,7 +183,7 @@ class Fleet:
     def manifests(self) -> list[dict]:
         return [{
             "shipment_id": t.shipment_id, "truck_id": t.truck_id, "customer": t.customer,
-            "cargo_type": t.cargo_type, "cargo_value_inr": t.cargo_value_inr,
+            "cargo_type": t.cargo_type, "cargo_value_usd": t.cargo_value_usd,
             "temp_min_c": t.temp_min_c, "temp_max_c": t.temp_max_c,
             "excursion_allowance_min": t.excursion_allowance_min,
             "origin": t.origin, "destination": t.destination,
