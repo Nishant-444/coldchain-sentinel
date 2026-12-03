@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 360" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13">
+  <rect width="1100" height="360" fill="#0b1320"/>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8a9ab3"/></marker>
+  </defs>
+  <text x="20" y="30" fill="#e6edf7" font-size="18" font-weight="600">ColdChain Sentinel on Confluent Cloud</text>
+  <!-- sources -->
+  <g fill="#121c2d" stroke="#22314a">
+    <rect x="20" y="60" width="200" height="70" rx="8"/><rect x="20" y="145" width="200" height="70" rx="8"/><rect x="20" y="230" width="200" height="70" rx="8"/>
+  </g>
+  <g fill="#e6edf7"><text x="35" y="88" font-weight="600">Reefer trucks (IoT)</text><text x="35" y="173" font-weight="600">Order system</text><text x="35" y="258" font-weight="600">Partner cold hubs</text></g>
+  <g fill="#46b7e8"><text x="35" y="110">reefer_telemetry · 2 s</text><text x="35" y="195">shipments · upsert</text><text x="35" y="280">cold_hubs · upsert</text></g>
+  <!-- flink -->
+  <rect x="270" y="60" width="300" height="240" rx="10" fill="#121c2d" stroke="#f2b134"/>
+  <text x="285" y="85" fill="#f2b134" font-weight="600">Flink SQL · shipment_health</text>
+  <g fill="#e6edf7"><text x="285" y="115">• temporal joins (manifest + hub as-of time)</text><text x="285" y="140">• 20 s tumbling windows</text><text x="285" y="165">• ML_DETECT_ANOMALIES (ARIMA) per shipment</text><text x="285" y="190">• minutes out of range vs allowance</text><text x="285" y="215">• HEALTHY / DOOR_OPEN / EARLY_WARNING</text><text x="285" y="235">   / BREACH / COMPROMISED</text></g>
+  <text x="285" y="275" fill="#8a9ab3">only unhealthy windows go to the agent →</text>
+  <!-- agent -->
+  <rect x="620" y="60" width="230" height="240" rx="10" fill="#121c2d" stroke="#b42fd6"/>
+  <text x="635" y="85" fill="#d98af0" font-weight="600">Streaming Agent</text>
+  <g fill="#e6edf7"><text x="635" y="110">cold_chain_guardian</text><text x="635" y="130" fill="#8a9ab3">CREATE AGENT · AI_RUN_AGENT</text><text x="635" y="150" fill="#8a9ab3">Claude hosted in Confluent</text>
+  <text x="635" y="180">MONITOR · EXPEDITE</text><text x="635" y="200">REROUTE_TO_HUB</text><text x="635" y="220">DISPATCH_BACKUP_TRUCK</text><text x="635" y="240">QUARANTINE_CARGO</text>
+  <text x="635" y="275" fill="#46b7e8">→ guardian_actions</text></g>
+  <!-- serving -->
+  <rect x="890" y="60" width="190" height="110" rx="10" fill="#121c2d" stroke="#2bb673"/>
+  <text x="905" y="85" fill="#2bb673" font-weight="600">Lightning Tables</text>
+  <g fill="#e6edf7"><text x="905" y="110">guardian_actions</text><text x="905" y="130">cold_hubs · shipments</text><text x="905" y="150">+ RTCE / MCP for agents</text></g>
+  <rect x="890" y="190" width="190" height="110" rx="10" fill="#121c2d" stroke="#46b7e8"/>
+  <text x="905" y="215" fill="#46b7e8" font-weight="600">Control tower</text>
+  <g fill="#e6edf7"><text x="905" y="240">live map · temp vs bound</text><text x="905" y="260">agent decision feed</text><text x="905" y="280">₹ protected / quarantined</text></g>
+  <!-- arrows -->
+  <g stroke="#8a9ab3" stroke-width="1.6" marker-end="url(#a)" fill="none">
+    <path d="M220 95 L268 140"/><path d="M220 180 L268 180"/><path d="M220 265 L268 220"/>
+    <path d="M570 180 L618 180"/><path d="M850 140 L888 115"/><path d="M985 170 L985 188"/><path d="M850 230 L888 240"/>
+  </g>
+  <text x="20" y="340" fill="#8a9ab3">Kafka + Schema Registry (Avro) · Confluent Cloud for Apache Flink · Streaming Agents · Lightning Tables · Real-Time Context Engine</text>
+</svg>

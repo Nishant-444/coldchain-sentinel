@@ -48,6 +48,10 @@ f1-race = "scripts.pit_decisions.race:main"
 f1-pitwall = "scripts.pit_decisions.pitwall.app:main"
 f1-sql = "scripts.pit_decisions.sql_shell:main"
 f1-reset = "scripts.pit_decisions.reset:main"
+# ColdChain Sentinel
+coldchain-setup = "scripts.cold_chain.setup:main"
+coldchain-sim = "scripts.cold_chain.simulator:main"
+coldchain-dashboard = "scripts.cold_chain.dashboard:main"
 
 [project.urls]
 Repository = "https://github.com/confluentinc/quickstart-streamhouse"

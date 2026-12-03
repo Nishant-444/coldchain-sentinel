@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ColdChain Sentinel · Control Tower</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root {
+    --bg: #0b1320; --panel: #121c2d; --line: #22314a; --ink: #e6edf7; --mute: #8a9ab3;
+    --ok: #2bb673; --warn: #f2b134; --bad: #e5484d; --crit: #b42fd6; --cold: #46b7e8;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.4 "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--ink); }
+  header { display: flex; align-items: center; gap: 16px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 18px; margin: 0; letter-spacing: .3px; }
+  header h1 span { color: var(--cold); }
+  header .tag { color: var(--mute); font-size: 12px; }
+  header .live { margin-left: auto; font-size: 12px; color: var(--mute); }
+  header .live b { color: var(--ok); }
+  .kpis { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; padding: 12px 20px; }
+  .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
+  .kpi .v { font-size: 22px; font-weight: 650; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .kpi .l { color: var(--mute); font-size: 11px; text-transform: uppercase; letter-spacing: .6px; }
+  .kpi.good .v { color: var(--ok); } .kpi.bad .v { color: var(--bad); } .kpi.cold .v { color: var(--cold); }
+  main { display: grid; grid-template-columns: 1.15fr 1fr; gap: 12px; padding: 0 20px 20px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .panel h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .8px; color: var(--mute);
+              margin: 0; padding: 10px 14px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; }
+  .panel h2 small { text-transform: none; letter-spacing: 0; color: var(--cold); }
+  #map { height: 430px; background: #0e1726; }
+  .left { display: flex; flex-direction: column; gap: 12px; }
+  .fleet { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 10px; }
+  .truck { border: 1px solid var(--line); border-radius: 8px; padding: 8px; cursor: pointer; background: #0f1828; }
+  .truck.sel { outline: 2px solid var(--cold); }
+  .truck .id { font-weight: 650; display: flex; justify-content: space-between; }
+  .truck .cargo { color: var(--mute); font-size: 11px; height: 30px; overflow: hidden; }
+  .truck .temp { font-size: 20px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .pill { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 999px; letter-spacing: .4px; }
+  .HEALTHY { background: rgba(43,182,115,.15); color: var(--ok); }
+  .DOOR_OPEN { background: rgba(70,183,232,.15); color: var(--cold); }
+  .EARLY_WARNING { background: rgba(242,177,52,.18); color: var(--warn); }
+  .BREACH { background: rgba(229,72,77,.18); color: var(--bad); }
+  .COMPROMISED { background: rgba(180,47,214,.2); color: #d98af0; }
+  .detail { padding: 12px 14px; }
+  .detail .row { display: flex; gap: 18px; flex-wrap: wrap; color: var(--mute); font-size: 12px; margin-bottom: 8px; }
+  .detail .row b { color: var(--ink); font-weight: 600; }
+  canvas { width: 100%; height: 170px; display: block; }
+  .feed { max-height: 790px; overflow-y: auto; }
+  .act { padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  .act .top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .act .action { font-weight: 700; font-size: 13px; }
+  .act .when { margin-left: auto; color: var(--mute); font-size: 11px; }
+  .act .instr { margin: 6px 0 4px; padding: 6px 10px; border-left: 3px solid var(--cold); background: #0f1828; }
+  .act .why { color: var(--mute); font-size: 12px; }
+  .risk-LOW { color: var(--ok); } .risk-MEDIUM { color: var(--warn); } .risk-HIGH { color: var(--bad); } .risk-CRITICAL { color: #d98af0; }
+  .hubs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 10px; font-size: 12px; }
+  .hub { border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+  .hub b { display: block; font-size: 12px; }
+  .hub .full { color: var(--bad); }
+  .empty { color: var(--mute); padding: 18px 14px; }
+  .err { color: var(--warn); font-size: 11px; padding: 0 20px; }
+  .leaflet-container { font: inherit; }
+</style>
+</head>
+<body>
+<header>
+  <h1>❄ ColdChain <span>Sentinel</span></h1>
+  <div class="tag">Real-time cold-chain protection · Confluent Cloud Kafka + Flink + Streaming Agents + Lightning Tables</div>
+  <div class="live" id="live">connecting…</div>
+</header>
+<section class="kpis">
+  <div class="kpi cold"><div class="l">Trucks live</div><div class="v" id="k-trucks">–</div></div>
+  <div class="kpi"><div class="l">Cargo in transit</div><div class="v" id="k-fleet">–</div></div>
+  <div class="kpi"><div class="l">Agent decisions</div><div class="v" id="k-dec">–</div></div>
+  <div class="kpi good"><div class="l">Value protected</div><div class="v" id="k-prot">–</div></div>
+  <div class="kpi bad"><div class="l">Quarantined (not shipped to patients)</div><div class="v" id="k-quar">–</div></div>
+  <div class="kpi cold"><div class="l">Warning before breach</div><div class="v" id="k-lead">–</div></div>
+</section>
+<div class="err" id="err"></div>
+<main>
+  <div class="left">
+    <div class="panel"><h2>Live fleet map <small>reefer_telemetry · Kafka</small></h2><div id="map"></div></div>
+    <div class="panel"><h2>Fleet <small>shipment_health · Flink ML_DETECT_ANOMALIES</small></h2><div class="fleet" id="fleet"></div></div>
+    <div class="panel"><h2 id="detail-title">Cargo temperature</h2>
+      <div class="detail"><div class="row" id="detail-row"></div><canvas id="chart" width="900" height="170"></canvas></div></div>
+  </div>
+  <div class="left">
+    <div class="panel"><h2>Cold Chain Guardian decisions <small id="src-actions"></small></h2><div class="feed" id="feed"></div></div>
+    <div class="panel"><h2>Partner cold hubs <small id="src-hubs"></small></h2><div class="hubs" id="hubs"></div></div>
+  </div>
+</main>
+<script>
+const inr = v => v == null ? "–" : v >= 1e7 ? "₹" + (v / 1e7).toFixed(2) + " Cr" : v >= 1e5 ? "₹" + (v / 1e5).toFixed(1) + " L" : "₹" + Math.round(v).toLocaleString("en-IN");
+const time = s => s ? new Date(s).toLocaleTimeString() : "";
+const colors = { HEALTHY: "#2bb673", DOOR_OPEN: "#46b7e8", EARLY_WARNING: "#f2b134", BREACH: "#e5484d", COMPROMISED: "#b42fd6" };
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+let selected = "TRK-104";
+
+const map = L.map("map", { zoomControl: false }).setView([20.5, 78.9], 5);
+L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", { attribution: "© OpenStreetMap © CARTO" }).addTo(map);
+const markers = {}, hubMarkers = {};
+
+function statusOf(t) { return t.health ? t.health.health_status : "HEALTHY"; }
+
+function render(s) {
+  const k = s.kpis;
+  document.getElementById("k-trucks").textContent = k.trucks;
+  document.getElementById("k-fleet").textContent = inr(k.fleet_value_inr);
+  document.getElementById("k-dec").textContent = k.agent_decisions;
+  document.getElementById("k-prot").textContent = inr(k.value_protected_inr);
+  document.getElementById("k-quar").textContent = inr(k.value_quarantined_inr);
+  document.getElementById("k-lead").textContent = k.early_warning_minutes == null ? "–" : k.early_warning_minutes + " min";
+  document.getElementById("live").innerHTML = `<b>●</b> live · ${new Date().toLocaleTimeString()}`;
+  document.getElementById("src-actions").textContent = s.sources.actions;
+  document.getElementById("src-hubs").textContent = s.sources.hubs;
+  document.getElementById("err").textContent = [s.sources.lightning_error, ...s.errors].filter(Boolean).join(" · ");
+
+  // Map
+  for (const t of s.trucks) {
+    const st = statusOf(t), c = colors[st];
+    const html = `<b>${t.truck_id}</b> ${esc(t.manifest.cargo_type || "")}<br>${t.cargo_temp_c.toFixed(2)} °C · ${st}<br>${esc(t.manifest.origin || "")} → ${esc(t.manifest.destination || "")}`;
+    if (!markers[t.truck_id]) markers[t.truck_id] = L.circleMarker([t.latitude, t.longitude], { radius: 8, weight: 2 }).addTo(map).bindTooltip(html);
+    markers[t.truck_id].setLatLng([t.latitude, t.longitude]).setStyle({ color: c, fillColor: c, fillOpacity: .85, radius: st === "HEALTHY" ? 7 : 11 }).setTooltipContent(html);
+  }
+  for (const h of s.hubs) {
+    const html = `<b>${esc(h.hub_name)}</b><br>${h.free_pallets} free pallets · ${h.backup_trucks} backup trucks`;
+    if (!hubMarkers[h.hub_id]) hubMarkers[h.hub_id] = L.marker([h.latitude, h.longitude], { icon: L.divIcon({ html: "▣", className: "", iconSize: [14, 14] }) }).addTo(map).bindTooltip(html);
+    hubMarkers[h.hub_id].setTooltipContent(html);
+  }
+
+  // Fleet cards
+  document.getElementById("fleet").innerHTML = s.trucks.map(t => {
+    const st = statusOf(t), m = t.manifest;
+    return `<div class="truck ${t.truck_id === selected ? "sel" : ""}" onclick="selected='${t.truck_id}';tick()">
+      <div class="id">${t.truck_id}<span class="pill ${st}">${st.replace("_", " ")}</span></div>
+      <div class="cargo">${esc(m.cargo_type || "")}</div>
+      <div class="temp" style="color:${colors[st]}">${t.cargo_temp_c.toFixed(1)}°C</div>
+      <div class="cargo">${t.compressor_amps > 0.5 ? "compressor " + t.compressor_amps.toFixed(1) + " A" : "⚠ compressor OFF"}${t.door_open ? " · door open" : ""}</div>
+    </div>`;
+  }).join("") || `<div class="empty">Waiting for trucks… start <code>uv run coldchain-sim</code></div>`;
+
+  // Detail + chart
+  const t = s.trucks.find(x => x.truck_id === selected) || s.trucks[0];
+  if (t) {
+    const m = t.manifest, h = t.health || {};
+    document.getElementById("detail-title").innerHTML = `Cargo temperature · ${t.truck_id} <small>20 s windows · dashed = anomaly detector's expected upper bound</small>`;
+    document.getElementById("detail-row").innerHTML =
+      `<span>Cargo <b>${esc(m.cargo_type)}</b></span><span>Value <b>${inr(m.cargo_value_inr)}</b></span>
+       <span>Safe range <b>${m.temp_min_c}–${m.temp_max_c} °C</b></span><span>Route <b>${esc(m.origin)} → ${esc(m.destination)}</b></span>
+       <span>To destination <b>${t.km_to_destination} km</b></span><span>Nearest hub <b>${esc(h.hub_name || t.nearest_hub_id)}</b> (${t.km_to_nearest_hub} km)</span>
+       <span>Out of range <b>${h.minutes_out_of_range ?? 0} / ${m.excursion_allowance_min} min</b></span>`;
+    drawChart(t.history, m);
+  }
+
+  // Agent feed
+  document.getElementById("feed").innerHTML = s.actions.map(a => `
+    <div class="act">
+      <div class="top"><span class="action risk-${esc(a.risk_level)}">${esc(a.action || "…")}</span>
+        <span class="pill ${esc(a.health_status)}">${esc(a.health_status)}</span>
+        <b>${esc(a.truck_id)}</b><span style="color:var(--mute)">${esc(a.cargo_type)}</span>
+        <span class="when">${time(a.reading_time)}</span></div>
+      <div class="instr">🚚 ${esc(a.driver_instruction)}</div>
+      <div class="why">Risk <b class="risk-${esc(a.risk_level)}">${esc(a.risk_level)}</b>
+        · at risk ${inr(a.value_at_risk_inr)} · breach in ${a.minutes_to_breach ?? "?"} min
+        ${a.target_hub ? "· hub <b>" + esc(a.target_hub) + "</b>" : ""} · ${a.cargo_temp_c} °C, compressor ${a.compressor_amps} A</div>
+      <div class="why" style="margin-top:4px">${esc(a.reasoning)}</div>
+    </div>`).join("") || `<div class="empty">No incidents yet. The Guardian is only called when Flink flags a shipment, so a healthy fleet costs nothing.</div>`;
+
+  document.getElementById("hubs").innerHTML = [...s.hubs].sort((a, b) => a.hub_name.localeCompare(b.hub_name)).map(h =>
+    `<div class="hub"><b>${esc(h.hub_name)}</b><span class="${h.free_pallets < 4 ? "full" : ""}">${h.free_pallets} pallets free</span> · ${h.backup_trucks} backup</div>`).join("");
+}
+
+function drawChart(hist, m) {
+  const cv = document.getElementById("chart"), ctx = cv.getContext("2d");
+  const W = cv.width = cv.clientWidth * devicePixelRatio, H = cv.height = 170 * devicePixelRatio;
+  ctx.scale(devicePixelRatio, devicePixelRatio);
+  const w = W / devicePixelRatio, h = 170, pad = 34;
+  ctx.clearRect(0, 0, w, h);
+  if (!hist || hist.length < 2) { ctx.fillStyle = "#8a9ab3"; ctx.fillText("Waiting for Flink windows…", pad, 80); return; }
+  const vals = hist.flatMap(p => [p.temp, p.upper]).filter(v => v != null).concat([m.temp_min_c, m.temp_max_c]);
+  let lo = Math.min(...vals) - .5, hi = Math.max(...vals) + .5;
+  const x = i => pad + (i / (hist.length - 1)) * (w - pad - 8), y = v => h - 18 - ((v - lo) / (hi - lo)) * (h - 30);
+  ctx.fillStyle = "rgba(43,182,115,.08)"; ctx.fillRect(pad, y(m.temp_max_c), w - pad - 8, y(m.temp_min_c) - y(m.temp_max_c));
+  ctx.strokeStyle = "rgba(229,72,77,.6)"; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(pad, y(m.temp_max_c)); ctx.lineTo(w - 8, y(m.temp_max_c)); ctx.stroke();
+  ctx.fillStyle = "#8a9ab3"; ctx.font = "11px Segoe UI"; ctx.setLineDash([]);
+  [lo, (lo + hi) / 2, hi].forEach(v => ctx.fillText(v.toFixed(1), 2, y(v) + 4));
+  ctx.fillText("max safe " + m.temp_max_c + "°C", w - 100, y(m.temp_max_c) - 4);
+  ctx.strokeStyle = "#f2b134"; ctx.setLineDash([5, 4]); ctx.beginPath();
+  let started = false; hist.forEach((p, i) => { if (p.upper == null) return; started ? ctx.lineTo(x(i), y(p.upper)) : ctx.moveTo(x(i), y(p.upper)); started = true; }); ctx.stroke();
+  ctx.setLineDash([]); ctx.lineWidth = 2; ctx.strokeStyle = "#46b7e8"; ctx.beginPath();
+  hist.forEach((p, i) => i ? ctx.lineTo(x(i), y(p.temp)) : ctx.moveTo(x(i), y(p.temp))); ctx.stroke(); ctx.lineWidth = 1;
+  hist.forEach((p, i) => { if (p.status !== "HEALTHY") { ctx.fillStyle = colors[p.status]; ctx.beginPath(); ctx.arc(x(i), y(p.temp), 3.5, 0, 7); ctx.fill(); } });
+}
+
+async function tick() {
+  try { render(await (await fetch("/api/state")).json()); }
+  catch (e) { document.getElementById("live").textContent = "dashboard offline"; }
+}
+tick(); setInterval(tick, 2000);
+</script>
+</body>
+</html>

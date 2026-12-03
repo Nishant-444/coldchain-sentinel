@@ -1,128 +1,60 @@
-# Streamhouse Quickstart
+# ❄ ColdChain Sentinel
 
-*Your business, always current.*
+**Real-time cold-chain protection for vaccines, medicines and frozen food, built on Confluent Cloud: Kafka, Flink SQL, `ML_DETECT_ANOMALIES`, Streaming Agents and Lightning Tables.**
 
-A **Streamhouse** is a data architecture that continuously captures, processes, governs, and serves the current state of the business to applications, AI agents, and analytics, so they all work from the same fresh, trusted source of truth. It sits alongside your warehouse or lakehouse, not in place of it.
+A refrigerated truck's compressor fails on the Pune–Mumbai expressway with ₹1.8 crore of vaccines on board. Today, most fleets find out at delivery, when a data logger is downloaded and the whole load is written off. ColdChain Sentinel catches the failure **while the cargo is still inside its safe range**. Its streaming agent decides what to do, using the cargo's value, how much out-of-range time the cargo is allowed, the distance to the destination, and the live capacity of nearby partner cold hubs. Then it tells the driver.
 
-- **Always current:** data updates as business events happen, not on a batch schedule.
-- **Mission critical:** built to production service levels, because the business depends on it.
-- **Decentralized:** the same trusted context, in whatever shape each consumer needs, wherever it's needed.
+![ColdChain Sentinel architecture](docs/cold-chain/architecture.svg)
 
-Build one on Confluent Cloud in either of these hands-on labs:
+## What happens, end to end
 
-<table>
-<tr>
-<th width="25%">Lab</th>
-<th width="75%">Description</th>
-</tr>
-<tr>
-<td><a href="./docs/flight-disruptions/workshop.md"><strong>Agentic Airline Operations</strong></a></td>
-<td>Rebook passengers in real time when a delay breaks their connections. A streaming agent recovers three delayed flights (RA417, RA183, and RA185) while hotel rooms sell out. <a href="https://www.youtube.com/watch?v=4pzIwuhAG2s">Watch the demo video</a>.<br><br><img src="./docs/images/flight-disruptions/architecture.png" alt="Agentic Airline Operations architecture diagram"></td>
-</tr>
-<tr>
-<td><a href="./docs/agentic-pit-decisions/walkthrough.md"><strong>F1 Agentic Pit Decisions</strong></a></td>
-<td>Call every F1 pit stop with anomaly detection and a streaming agent.<br><br><img src="./docs/images/agentic-pit-decisions/architecture.png" alt="Agentic Pit Decisions architecture diagram"></td>
-</tr>
-</table>
+| Step | Where | What |
+|---|---|---|
+| 1 | Kafka: `reefer_telemetry` | Every truck sends hold temperature, compressor current, door sensor, GPS, distance to destination and nearest hub, every 2 s |
+| 2 | Kafka: `shipments`, `cold_hubs` | The shipment manifest (cargo, value, safe range, excursion allowance) and the live free pallets and backup trucks at partner hubs |
+| 3 | Flink: `shipment_health` | Temporal joins enrich each reading with the version of its manifest and hub that applied at that moment. 20-second tumbling windows feed **`ML_DETECT_ANOMALIES`** (ARIMA), which learns each shipment's own temperature curve and flags drift **before** the limit is crossed. A running total of minutes out of range is checked against the excursion allowance. Each window is labelled `HEALTHY`, `DOOR_OPEN`, `EARLY_WARNING`, `BREACH` or `COMPROMISED` |
+| 4 | Flink: **Streaming Agent** `cold_chain_guardian` | `CREATE AGENT` on Claude hosted in Confluent. `AI_RUN_AGENT` runs only on unhealthy windows, so model cost scales with incidents, not fleet size. It decides one of `MONITOR`, `EXPEDITE_DELIVERY`, `REROUTE_TO_HUB`, `DISPATCH_BACKUP_TRUCK` or `QUARANTINE_CARGO`, plus value at risk, minutes to breach, target hub and a driver instruction |
+| 5 | **Lightning Tables** + RTCE | `guardian_actions`, `cold_hubs`, `shipment_health` and `shipments` are served for low-latency queries, and to any MCP agent (Claude Code, Codex) through the Real-Time Context Engine |
+| 6 | Control tower | `uv run coldchain-dashboard`: live map, per-truck temperature against the anomaly detector's expected upper bound, agent decision feed, hub capacity, and rupees protected or quarantined |
 
-## Prerequisites
+### The scripted incident
 
-1. A [Confluent Cloud](https://cnfl.io/learnwithcflt) account with a payment method, so deploy can create your cluster. Add one under **[Billing & payment](https://confluent.cloud/settings/billing/payment)** → **Payment details and contacts** → **Add credit card / bank account**. Free credit is used first. Don't create a cluster: deploy does.
-2. [Git](https://git-scm.com), [uv](https://github.com/astral-sh/uv), [Terraform](https://github.com/hashicorp/terraform), and the [Confluent CLI](https://docs.confluent.io/confluent-cli/current/overview.html).
+* **TRK-104**, Covid-19 and measles vaccines (2–8 °C, ₹1.8 Cr): the compressor fails at minute 6. Flink flags `EARLY_WARNING` within about a minute, at roughly 6 °C, which is minutes before the 8 °C breach. The Guardian reroutes the truck to Lonavala Cold Hub.
+* **Lonavala fills up** mid-incident (live hub capacity). The Guardian's next decision changes to dispatching a backup truck.
+* If the excursion allowance runs out, the shipment becomes `COMPROMISED` and the Guardian orders `QUARANTINE_CARGO`, so spoiled vaccine is never administered.
+* **TRK-221**, frozen shrimp: a 90-second door-open at a stop. The status is `DOOR_OPEN`, the decision is `MONITOR`, and the driver is told to close the door. No false alarm.
 
-    <details>
-    <summary>for Mac</summary>
+## Run it
 
-    No Homebrew yet? Install it from [brew.sh](https://brew.sh) first.
+Prerequisites: a Confluent Cloud account with a payment method, plus `git`, `uv`, Terraform and the Confluent CLI (`confluent login`).
 
-    ```bash
-    brew install git uv
-    brew tap hashicorp/tap
-    brew install hashicorp/tap/terraform
-    brew install --cask confluent-cli
-    ```
-
-    </details>
-
-    <details>
-    <summary>for Windows</summary>
-
-    1. Open **PowerShell**: Start menu → type **PowerShell** → **Windows PowerShell**.
-    2. Install the tools. If winget asks you to accept its terms, enter `Y`.
-
-        ```powershell
-        winget install --id Git.Git -e --scope user --source winget
-        winget install --id astral-sh.uv -e --source winget
-        winget install --id Hashicorp.Terraform -e --source winget
-        winget install --id ConfluentInc.Confluent-CLI -e --source winget
-        ```
-
-    3. Close PowerShell and open a new window.
-    4. When you clone the repo later, do it in your user folder (where PowerShell opens), not OneDrive or Documents. Long paths break the install.
-
-    **Problems?**
-
-    - **`winget` is not recognized:** install [App Installer](https://apps.microsoft.com/detail/9NBLGGH4NNS1) from the Microsoft Store, then open a new PowerShell window.
-    - **winget fails with `0x8a15000f` (Data required by the source is missing):** run `Add-AppxPackage -Path https://cdn.winget.microsoft.com/cache/source.msix`, then run the installs again.
-    - **winget is blocked on your laptop:** install [Git](https://git-scm.com/downloads/win), [uv](https://docs.astral.sh/uv/getting-started/installation/), [Terraform](https://developer.hashicorp.com/terraform/install), and the [Confluent CLI](https://docs.confluent.io/confluent-cli/current/install.html) from their download pages. Unzip Terraform and the Confluent CLI into one folder, move `confluent.exe` out of its `confluent` subfolder into that folder, add the folder to your `Path` (Start menu → **Edit environment variables for your account**), then open a new PowerShell window.
-    - **Windows on Arm** (Surface Pro X, Copilot+ PCs): after you `cd quickstart-streamhouse`, run `uv venv --python cpython-3.12-windows-x86_64-none` once.
-
-    </details>
-
-## Quick start
-
-```shell
-git clone https://github.com/confluentinc/quickstart-streamhouse.git
-cd quickstart-streamhouse
+```bash
+uv run deploy --lab agentic-pit-decisions   # environment, cluster, Flink pool, keys, Claude model (about 10 min)
+uv run coldchain-setup                      # the four ColdChain Flink jobs (docs/cold-chain/sql/01-04)
+uv run coldchain-sim                        # the 8-truck fleet (--fail-after-min, --seed, --minutes)
+uv run coldchain-setup --lightning          # Lightning Tables + RTCE on the lab's topics
+uv run coldchain-dashboard                  # http://127.0.0.1:8002
 ```
 
-**Only if you signed up to Confluent Cloud with SSO:** sign in to the Confluent CLI first.
+Query the agent's decisions from Flink:
 
-```shell
-confluent login
+```sql
+SELECT truck_id, health_status, action, risk_level, target_hub, value_at_risk_inr, driver_instruction
+FROM guardian_actions;
 ```
 
-Deploy, and pick a lab (or both) when it asks:
+## Files
 
-```shell
-uv run deploy
-```
-
-<details>
-<summary>Deploy into an existing environment</summary>
-
-```shell
-uv run deploy --environment env-xxxxx
-```
-
-</details>
-
-Then continue in your lab's guide after its deploy step: [Agentic Airline Operations](./docs/flight-disruptions/workshop.md#deploy-to-confluent-cloud) (step 4) or [F1 Agentic Pit Decisions](./docs/agentic-pit-decisions/walkthrough.md#1-enhance-the-data-with-built-in-ml-functions-and-start-the-race) (Section 1).
-
-> [!TIP]
->
-> **Presenting a demo?** Run `uv run deploy --with-labs` to get everything prebuilt.
-
-## Always-on demo
-
-Operators can run the full demo around the clock on AWS (Lambda and ECS) for colleagues to explore: see the [always-on guide](./docs/flight-disruptions/always-on.md).
-
-## Clean up
-
-Tear everything down. Enter `y` to confirm:
-
-```shell
-uv run destroy
-```
-
-<details>
-<summary>Remove only one lab</summary>
-
-These keep the environment and the other lab.
-
-| To remove | Run |
+| Path | What |
 |---|---|
-| Only Agentic Airline Operations | `uv run destroy --lab flight-disruptions` |
-| Only Agentic Pit Decisions | `uv run destroy --lab agentic-pit-decisions` |
+| [`docs/cold-chain/sql/01-sources.sql`](docs/cold-chain/sql/01-sources.sql) | Schemas: `reefer_telemetry`, `shipments`, `cold_hubs` |
+| [`docs/cold-chain/sql/02-shipment-health.sql`](docs/cold-chain/sql/02-shipment-health.sql) | Enrichment, windows, `ML_DETECT_ANOMALIES`, health status |
+| [`docs/cold-chain/sql/03-agent.sql`](docs/cold-chain/sql/03-agent.sql) | The `cold_chain_guardian` Streaming Agent |
+| [`docs/cold-chain/sql/04-guardian-actions.sql`](docs/cold-chain/sql/04-guardian-actions.sql) | `AI_RUN_AGENT` → `guardian_actions` |
+| [`scripts/cold_chain/simulator.py`](scripts/cold_chain/simulator.py) | Fleet simulator (seeded, controllable incident clock) |
+| [`scripts/cold_chain/dashboard.py`](scripts/cold_chain/dashboard.py) | Control tower: Kafka + Lightning Tables |
+| [`scripts/cold_chain/setup.py`](scripts/cold_chain/setup.py) | Creates the Flink pipeline and enables Lightning Tables |
 
-</details>
+## Built on
+
+The deployment tooling (Terraform for the environment, cluster, Flink pool, keys and hosted model; the Flink statement runner; the Lightning and RTCE helpers) comes from Confluent's [quickstart-streamhouse](https://github.com/confluentinc/quickstart-streamhouse) (Apache-2.0). Its original README is in [docs/quickstart-readme.md](docs/quickstart-readme.md). All data is synthetic.
